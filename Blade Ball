@@ -1,0 +1,196 @@
+-- [[ PREMIUM BLADE BALL SCRIPT WITH COMPACT GUI ]]
+-- Optimized for Mobile Devices (Delta Executor) & Luarmor Protection
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+-- [[ GLOBAL SETTINGS ]]
+_G.AutoParry = true
+_G.Accuracy = 80
+_G.AutoSpam = true
+_G.SpamCPS = 100
+_G.SpamDistance = 12
+_G.AntiLag = true
+
+-- [[ 1. CREATE COMPACT MOBILE GUI ]]
+-- Existing GUI Protection (Prevents duplicates)
+if CoreGui:FindFirstChild("BladeBallGui") then
+    CoreGui.BladeBallGui:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "BladeBallGui"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+-- Main Window
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 240, 0, 280)
+MainFrame.Position = UDim2.new(0.5, -120, 0.4, -140)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true -- Allows moving the GUI around the screen
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 10)
+UICorner.Parent = MainFrame
+
+-- Title Bar
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+Title.Text = "  BLADE BALL AUTOMATION"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 14
+Title.Font = Enum.Font.SourceSansBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 10)
+TitleCorner.Parent = Title
+
+-- Function to create stylized toggle buttons
+local function CreateToggle(name, text, defaultState, positionY, callback)
+    local Button = Instance.new("TextButton")
+    Button.Name = name
+    Button.Size = UDim2.new(0, 200, 0, 35)
+    Button.Position = UDim2.new(0.5, -100, 0, positionY)
+    Button.BackgroundColor3 = defaultState and Color3.fromRGB(46, 204, 113) or Color3.fromRGB(231, 76, 60)
+    Button.Text = text .. (defaultState and ": ON" or ": OFF")
+    Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Button.TextSize = 13
+    Button.Font = Enum.Font.SourceSansBold
+    Button.Parent = MainFrame
+
+    local BCorner = Instance.new("UICorner")
+    BCorner.CornerRadius = UDim.new(0, 6)
+    BCorner.Parent = Button
+
+    local state = defaultState
+    Button.MouseButton1Click:Connect(function()
+        state = not state
+        Button.BackgroundColor3 = state and Color3.fromRGB(46, 204, 113) or Color3.fromRGB(231, 76, 60)
+        Button.Text = text .. (state and ": ON" or ": OFF")
+        callback(state)
+    end)
+end
+
+-- Render the Toggle buttons inside MainFrame
+CreateToggle("ToggleParry", "Auto Parry (80%)", _G.AutoParry, 60, function(v) _G.AutoParry = v end)
+CreateToggle("ToggleSpam", "Close Range 100 CPS", _G.AutoSpam, 110, function(v) _G.AutoSpam = v end)
+CreateToggle("ToggleAntiLag", "Anti-Lag Engine", _G.AntiLag, 160, function(v) 
+    _G.AntiLag = v 
+    if v then print("[GUI] Anti-Lag Reactivated.") end
+end)
+
+-- Minimize Button
+local CloseButton = Instance.new("TextButton")
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -35, 0, 5)
+CloseButton.BackgroundColor3 = Color3.fromRGB(192, 57, 43)
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.TextSize = 14
+CloseButton.Font = Enum.Font.SourceSansBold
+CloseButton.Parent = MainFrame
+
+local CBCorner = Instance.new("UICorner")
+CBCorner.CornerRadius = UDim.new(0, 6)
+CBCorner.Parent = CloseButton
+
+CloseButton.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+
+-- [[ 2. ANTI-LAG & EFFICIENCY MODULE ]]
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if _G.AntiLag then
+            for _, obj in pairs(Workspace:GetDescendants()) do
+                if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") then
+                    obj:Destroy()
+                end
+            end
+        end
+    end
+end)
+
+
+-- [[ 3. GAME LOGIC ENGINE ]]
+local function GetClosestPlayer()
+    local closestPlayer = nil
+    local shortestDistance = _G.SpamDistance
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local dist = (HumanoidRootPart.Position - player.Character.HumanoidRootPart.Position).Magnitude
+            if dist < shortestDistance then
+                shortestDistance = dist
+                closestPlayer = player
+            end
+        end
+    end
+    return closestPlayer
+end
+
+local function GetActiveBall()
+    local ballsFolder = Workspace:FindFirstChild("Balls")
+    if ballsFolder then
+        for _, ball in pairs(ballsFolder:GetChildren()) do
+            if ball:GetAttribute("Target") == LocalPlayer.Name or ball.Name == "RealBall" then
+                return ball
+            end
+        end
+    end
+    return nil
+end
+
+local function TriggerParry()
+    local parryRemote = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("ParryAttempt")
+    if parryRemote then
+        local chance = math.random(1, 100)
+        if chance <= _G.Accuracy then
+            parryRemote:FireServer()
+        end
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    if not _G.AutoParry then return end
+    
+    local ball = GetActiveBall()
+    if ball and ball:FindFirstChild("Position") then
+        local ballDistance = (HumanoidRootPart.Position - ball.Position).Magnitude
+        local closestEnemy = GetClosestPlayer()
+        
+        local basePredictionDistance = 18
+        
+        if _G.AutoSpam and closestEnemy and ballDistance <= _G.SpamDistance then
+            local delayTime = 1 / _G.SpamCPS
+            for i = 1, 5 do
+                task.spawn(TriggerParry)
+                task.wait(delayTime / 5)
+            end
+        elseif ballDistance <= basePredictionDistance then
+            TriggerParry()
+            task.wait(0.1)
+        end
+    end
+end)
+
+print("[SUCCESS] Blade Ball GUI and Core Script Engine fully compiled.")
